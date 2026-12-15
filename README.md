@@ -47,7 +47,8 @@ Measured on a MacBook with a 1280×720 H.264 clip: about `30 MB` of memory and a
 ## Architecture
 
 ```text
-Resources/AppIcon.png                     # 1024 px icon, turned into AppIcon.icns by the build script
+Resources/AppIcon.icon/                   # Icon Composer icon (Default, Dark, Clear and Tinted styles), compiled by the build
+Resources/AppIcon.icns                    # Flat fallback for builds without Xcode
 Sources/
 ├── LiveWall/
 │   └── LiveWallApp.swift                 # NSApplication entry point (LSUIElement), Open With, reopen
@@ -73,7 +74,7 @@ Sources/
 ## Requirements
 
 - macOS 15.0+
-- Xcode / Swift 6.0+
+- Xcode 26+ / Swift 6.0+ (Xcode compiles the adaptive app icon; with only the Command Line Tools the build uses a flat icon)
 
 ## Build & Install
 

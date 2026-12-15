@@ -23,16 +23,15 @@ chmod +x "$MACOS_DIR/LiveWall"
 cp "$PROJECT_DIR/Info.plist" "$CONTENTS_DIR/Info.plist"
 printf "APPL????" > "$CONTENTS_DIR/PkgInfo"
 
-# Build AppIcon.icns from Resources/AppIcon.png (1024 px, generated once and committed)
-ICONSET_DIR="$BUILD_DIR/AppIcon.iconset"
-rm -rf "$ICONSET_DIR"
-mkdir -p "$ICONSET_DIR"
-for size in 16 32 128 256 512; do
-    sips -z $size $size "$PROJECT_DIR/Resources/AppIcon.png" --out "$ICONSET_DIR/icon_${size}x${size}.png" >/dev/null
-    sips -z $((size * 2)) $((size * 2)) "$PROJECT_DIR/Resources/AppIcon.png" --out "$ICONSET_DIR/icon_${size}x${size}@2x.png" >/dev/null
-done
-iconutil -c icns "$ICONSET_DIR" -o "$RESOURCES_DIR/AppIcon.icns"
-rm -rf "$ICONSET_DIR"
+# App icon: compile the Icon Composer document so macOS draws it in every icon style
+# (Default, Dark, Clear, Tinted). Needs Xcode 26+; without it the build uses the flat fallback.
+# Both files come from barkit/scripts/generate-icons.swift in the website repo.
+if ! xcrun actool "$PROJECT_DIR/Resources/AppIcon.icon" --compile "$RESOURCES_DIR" \
+    --platform macosx --target-device mac --minimum-deployment-target 15.0 \
+    --app-icon AppIcon --output-partial-info-plist "$BUILD_DIR/AppIcon-partial.plist" --optimization space >/dev/null 2>&1; then
+    echo "    actool unavailable: using the flat icon (install Xcode 26+ for the adaptive one)"
+    cp "$PROJECT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
+fi
 
 echo "==> Signing LiveWall.app..."
 # A fixed identifier keeps the ad-hoc signature's identity stable between builds,
