@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        if MoveToApplications.offerIfNeeded() { return }
         app?.start()
     }
 
