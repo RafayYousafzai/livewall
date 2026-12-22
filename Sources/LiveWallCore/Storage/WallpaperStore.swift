@@ -23,16 +23,23 @@ public struct WallpaperStore: Sendable {
         return files.first { $0.lastPathComponent.hasPrefix(Self.prefix) }
     }
 
-    /// Copies `source` in as the new wallpaper and removes the previous one.
+    /// Copies `source` in as the new wallpaper and removes the previous one (and any leftovers).
     @discardableResult
     public func install(from source: URL) throws -> URL {
         let fm = FileManager.default
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
-        let previous = currentURL
         let ext = source.pathExtension.isEmpty ? "mov" : source.pathExtension.lowercased()
         let destination = directory.appendingPathComponent("\(Self.prefix)\(UUID().uuidString).\(ext)")
-        try fm.copyItem(at: source, to: destination)
-        if let previous { try? fm.removeItem(at: previous) }
+        do {
+            try fm.copyItem(at: source, to: destination)
+        } catch {
+            try? fm.removeItem(at: destination) // half a copy must never become the wallpaper
+            throw error
+        }
+        let files = (try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(Self.prefix) && file.lastPathComponent != destination.lastPathComponent {
+            try? fm.removeItem(at: file)
+        }
         return destination
     }
 

@@ -73,6 +73,7 @@ Sources/
 
 ## Requirements
 
+- A Mac with Apple silicon or Intel
 - macOS 15.0+
 - Xcode 26+ / Swift 6.0+ (Xcode compiles the adaptive app icon; with only the Command Line Tools the build uses a flat icon)
 

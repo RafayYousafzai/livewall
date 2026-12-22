@@ -43,10 +43,16 @@ public final class LiveWallModel: ObservableObject {
     private let engine = WallpaperEngine()
     private let conditions = SystemConditions()
     private let lockScreen = LockScreenSync()
+    /// Counts choices, so a slow check of an earlier video can't replace a later one.
+    private var videoRequest = 0
+    /// Copies run one after another, so the files on disk and the state here always agree.
+    private var installation: Task<Void, Never>?
 
-    public init() {
-        store = WallpaperStore()
-        prefs = Preferences()
+    public convenience init() { self.init(store: WallpaperStore(), prefs: Preferences()) }
+
+    init(store: WallpaperStore, prefs: Preferences) {
+        self.store = store
+        self.prefs = prefs
         userPaused = prefs.userPaused
         pauseOnBattery = prefs.pauseOnBattery
         launchAtLogin = prefs.launchAtLogin
@@ -70,14 +76,36 @@ public final class LiveWallModel: ObservableObject {
 
     /// Validates `source`, copies it in and starts playing it on every display.
     public func setVideo(from source: URL) async {
+        videoRequest += 1
+        let request = videoRequest
         errorMessage = nil
         let asset = AVURLAsset(url: source)
+        let playable = (try? await asset.load(.isPlayable)) ?? false
+        let videoTracks = (try? await asset.loadTracks(withMediaType: .video)) ?? []
+        guard request == videoRequest else { return }
+        guard playable, !videoTracks.isEmpty else {
+            errorMessage = "That file isn't a video LiveWall can play."
+            return
+        }
+
+        let previous = installation
+        let task = Task {
+            await previous?.value
+            guard request == videoRequest else { return }
+            await install(source)
+        }
+        installation = task
+        await task.value
+    }
+
+    private func install(_ source: URL) async {
         do {
-            let playable = try await asset.load(.isPlayable)
-            let videoTracks = try await asset.loadTracks(withMediaType: .video)
-            guard playable, !videoTracks.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
             let store = self.store
             let stored = try await Task.detached { try store.install(from: source) }.value
+            if Task.isCancelled { // removed while it was being copied
+                store.remove()
+                return
+            }
 
             prefs.videoName = source.deletingPathExtension().lastPathComponent
             videoName = prefs.videoName
@@ -89,12 +117,16 @@ public final class LiveWallModel: ObservableObject {
             launchAtLogin = prefs.launchAtLogin
             await loadMetadata(of: stored)
             if syncLockScreen { await refreshLockScreenFrame() }
+        } catch CocoaError.fileWriteOutOfSpace {
+            errorMessage = "Not enough disk space for this video."
         } catch {
-            errorMessage = "That file isn't a video LiveWall can play."
+            errorMessage = "That video couldn't be copied."
         }
     }
 
     public func removeVideo() {
+        videoRequest += 1
+        installation?.cancel()
         engine.setVideo(nil)
         lockScreen.restore()
         store.remove()
@@ -138,7 +170,8 @@ public final class LiveWallModel: ObservableObject {
               let frameURL = try? store.newFrameURL(),
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]),
               (try? png.write(to: frameURL)) != nil else { return }
-        guard syncLockScreen, store.currentURL != nil else {
+        // The setting or the video may have changed while the frame was being made.
+        guard syncLockScreen, store.currentURL?.lastPathComponent == video.lastPathComponent else {
             try? FileManager.default.removeItem(at: frameURL)
             return
         }
