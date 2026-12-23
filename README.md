@@ -21,8 +21,9 @@ You can also right-click a video in Finder and choose **Open With → LiveWall**
 ## Highlights
 
 - **Behind your icons**: One borderless window per display sits above the system wallpaper and below the desktop icons. It never takes clicks or focus. It uses public APIs only.
-- **Hardware decoding**: One muted `AVQueuePlayer` with `AVPlayerLooper` (gapless looping) feeds a layer on each display. HEVC and H.264 are decoded by the media engine.
+- **Hardware decoding**: One `AVQueuePlayer` with `AVPlayerLooper` (gapless looping) feeds a layer on each display. HEVC and H.264 are decoded by the media engine.
 - **Stops when nobody can see it**: Playback pauses by itself when a full-screen app or other windows cover every display, when the displays sleep, when the screen is locked, and in Low Power Mode. It resumes instantly. There's also an optional **Pause on battery** switch.
+- **Keeps going**: If macOS stops the video after an error, LiveWall starts it again by itself.
 - **Your video is kept safe**: The video is copied into `~/Library/Application Support/LiveWall/`, so deleting or moving the original never breaks your wallpaper. On APFS the copy is a clone, so it takes no extra space.
 - **Open at login**: Switched on by default, so the wallpaper is back after every restart, without a window. It repairs itself if you move the app. You can turn it off in the window.
 - **Match lock screen**: macOS has no public API for playing your own video on the lock screen, so LiveWall sets one frame of your video as the desktop picture, which the lock screen and login window show. The lock screen then matches your wallpaper, and the right image is already there at login before LiveWall starts. Removing the wallpaper puts your old picture back. You can turn this off.
@@ -33,7 +34,7 @@ You can also right-click a video in Finder and choose **Open With → LiveWall**
 ## Notes
 
 - **Formats**: Any video macOS can play (`.mp4`, `.mov`, `.m4v`). HEVC or H.264 is best. Large 4K files cost more battery than 1080p, so pick a size that suits your screen.
-- **Sound**: Wallpapers are always silent.
+- **Sound**: Wallpapers are always silent. Only the picture is played, never the sound track, so plugging in or switching audio devices can't stop the wallpaper.
 - **Lock screen**: The lock screen shows a still frame, not the moving video, because macOS has no public API for video there.
 - **Several displays**: The same video plays on all of them, filled to each screen.
 - **Not a video?** LiveWall says so and keeps your current wallpaper.
